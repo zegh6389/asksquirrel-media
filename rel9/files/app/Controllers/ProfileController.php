@@ -45,12 +45,19 @@ class ProfileController extends BaseController
         $emailChange  = (new \App\Services\Security\EmailChangeService())->getPendingState((int) $userID);
         $pendingEmail = $emailChange['new_email'] ?? null;
 
+        // The code box is only meaningful for accounts that actually have 2FA.
+        $mfaEnabled = (new \App\Services\Security\MfaService(
+            new \App\Models\Security\UserMfaModel(),
+            new \App\Services\Crypto\PayoutAddressVault(),
+        ))->isEnabled((int) $userID);
+
         $data = [
             'title' => 'My Profile',
             'user' => $user,
             'current_email_masked' => $this->maskEmail((string) ($user['email'] ?? '')),
             'pending_email' => $pendingEmail,
             'email_change' => $emailChange,
+            'mfa_enabled'  => $mfaEnabled,
             'page_request' => 'my_profile',
             'is_dashboard' => true,
             'include_header' => true,
@@ -157,15 +164,16 @@ class ProfileController extends BaseController
             return redirect()->to('/login')->with('error', 'User not found.');
         }
 
-        // MFA gate
+        // 2FA is an ADDITIONAL check, not a prerequisite: the change already
+        // proves control of both mailboxes (code to the old address, link to
+        // the new one), so accounts without 2FA must still be able to change
+        // their email. Verify only when the account really has it enabled.
         $mfa = new \App\Services\Security\MfaService(
             new \App\Models\Security\UserMfaModel(),
             new \App\Services\Crypto\PayoutAddressVault(),
         );
-        if (!$mfa->isEnabled((int) $userID)) {
-            return redirect()->to('/mfa/setup')->with('error', lang('Mfa.flash_required'));
-        }
-        if (!$mfa->verify((int) $userID, trim((string) $this->request->getPost('mfa_code')))) {
+        if ($mfa->isEnabled((int) $userID)
+            && !$mfa->verify((int) $userID, trim((string) $this->request->getPost('mfa_code')))) {
             return redirect()->to('/profile')->with('email_error', lang('Mfa.flash_verify_failed'));
         }
 

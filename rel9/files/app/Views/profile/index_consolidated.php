@@ -522,11 +522,13 @@ rows="3"><?= old('address', $user['address'] ?? '') ?></textarea>
                                             <div class="col-md-7">
                                                 <input type="email" class="form-control mb-2" id="new_email" name="new_email"
                                                        title="<?= esc(lang('Profile.tt_new_email'), 'attr') ?>" required>
-                                                <input type="text" class="form-control" id="mfa_code" name="mfa_code"
-                                                       placeholder="<?= esc(lang('Profile.mfa_code_placeholder')) ?>"
-                                                       maxlength="10" inputmode="numeric" autocomplete="one-time-code"
-                                                       pattern="[0-9A-Z]{6,10}" required
-                                                       style="font-family:monospace; letter-spacing:4px;">
+                                                <?php if (!empty($mfa_enabled)): ?>
+                                                    <label for="mfa_code" class="form-label"><?= esc(lang('Profile.mfa_code_placeholder')) ?> *</label>
+                                                    <input type="text" class="form-control" id="mfa_code" name="mfa_code"
+                                                           maxlength="10" inputmode="numeric" autocomplete="one-time-code"
+                                                           pattern="[0-9A-Z]{6,10}" required
+                                                           style="font-family:monospace; letter-spacing:4px;">
+                                                <?php endif; ?>
                                             </div>
                                             <div class="col-md-5">
                                                 <button type="submit" class="btn btn-primary w-100"
