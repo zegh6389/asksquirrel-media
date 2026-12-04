@@ -27,8 +27,14 @@ class EmailChangeSweepHook
             }
 
             // Claim the slot first: a slow sweep must not be entered twice by
-            // two concurrent requests.
-            cache()->save(self::LOCK, time(), self::INTERVAL);
+            // two concurrent requests. save() reports failure by returning
+            // false, so a cache that cannot be written must skip the sweep
+            // rather than run it on every request.
+            if (cache()->save(self::LOCK, time(), self::INTERVAL) === false) {
+                log_message('warning', 'email-change sweep skipped: cache lock not acquired');
+
+                return;
+            }
 
             $result = (new EmailChangeService())->activatePending();
 
