@@ -21,7 +21,7 @@ while ($root !== '/' && $root !== '' && !is_file($root . '/index.php')) {
 }
 
 header('Content-Type: application/json');
-$out = ['apply_version' => 'v3', 'files' => [], 'db' => [], 'table' => []];
+$out = ['apply_version' => 'v4', 'files' => [], 'db' => [], 'table' => []];
 
 /* ---------- 1. files ---------- */
 $src = $base . '/files';
@@ -142,8 +142,6 @@ try {
     $out['db'][] = 'ERR: ' . $e->getMessage();
 }
 
-echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-
 /* ---------- 2b. env keys (opt-in) ---------- */
 if (($_GET['setkey'] ?? '') === '1') {
     $add = [];
@@ -166,6 +164,9 @@ if (($_GET['setkey'] ?? '') === '1') {
         $out['env_write'] = is_writable($envPath) ? 'nothing to add' : 'not writable';
     }
 }
+
+
+echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
 /* ---------- 3. cleanup ---------- */
 if (($_GET['clean'] ?? '') === '1') {
