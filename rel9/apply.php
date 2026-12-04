@@ -21,7 +21,7 @@ while ($root !== '/' && $root !== '' && !is_file($root . '/index.php')) {
 }
 
 header('Content-Type: application/json');
-$out = ['files' => [], 'db' => [], 'table' => []];
+$out = ['apply_version' => 'v3', 'files' => [], 'db' => [], 'table' => []];
 
 /* ---------- 1. files ---------- */
 $src = $base . '/files';
