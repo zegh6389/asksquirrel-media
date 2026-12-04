@@ -21,7 +21,7 @@ while ($root !== '/' && $root !== '' && !is_file($root . '/index.php')) {
 }
 
 header('Content-Type: application/json');
-$out = ['apply_version' => 'v4', 'files' => [], 'db' => [], 'table' => []];
+$out = ['apply_version' => 'v5', 'files' => [], 'db' => [], 'table' => []];
 
 /* ---------- 1. files ---------- */
 $src = $base . '/files';
@@ -165,6 +165,19 @@ if (($_GET['setkey'] ?? '') === '1') {
     }
 }
 
+
+if (($_GET['selftest'] ?? '') === '1') {
+    $k = (string) ($cfg['CRON_SECRET_KEY'] ?? '');
+    $out['cron_key_len'] = strlen($k);
+    $u = 'https://www.asksquirrel.tech/_cron/email-change/activate?key=' . urlencode($k);
+    $ctx = stream_context_create([
+        'http' => ['timeout' => 90, 'ignore_errors' => true, 'header' => "User-Agent: release-selftest\r\n"],
+        'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
+    ]);
+    $resp = @file_get_contents($u, false, $ctx);
+    $out['selftest_http'] = $http_response_header[0] ?? 'no-response';
+    $out['selftest_body'] = substr((string) $resp, 0, 400);
+}
 
 echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
