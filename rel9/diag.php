@@ -1,4 +1,5 @@
 <?php
+ini_set('display_errors','1'); error_reporting(E_ALL);
 $t = $_GET['t'] ?? '';
 if ($t !== '977963ae69cb63bbc579c65f87533a41') { http_response_code(403); exit('no'); }
 $base = dirname(dirname(__DIR__));           // docroot
@@ -18,16 +19,17 @@ $user = $cfg['database.default.username'] ?? ($cfg['database.username'] ?? '');
 $pass = $cfg['database.default.password'] ?? ($cfg['database.password'] ?? '');
 $name = $cfg['database.default.database'] ?? ($cfg['database.database'] ?? '');
 $port = (int) ($cfg['database.default.port'] ?? ($cfg['database.port'] ?? 3306));
-$db = @new mysqli($host, $user, $pass, $name, $port);
+try { $db = @new mysqli($host, $user, $pass, $name, $port);
 if ($db->connect_errno) { echo json_encode(['db_error' => $db->connect_error]); exit; }
-$db->set_charset('utf8mb4');
+$db->set_charset('utf8mb4'); } catch (\Throwable $e) { echo json_encode(['fatal'=>$e->getMessage()]); exit; }
 $out['db'] = $name;
 
 $want = ['awaiszegham374@gmail.com', 'contact@asksquirrel.tech', 'davidobrain888@gmail.com'];
 $in = implode(',', array_fill(0, count($want), '?'));
 $sql = "SELECT userID, email, LOWER(email) le, username FROM sg_users WHERE LOWER(email) IN ($in) ORDER BY userID";
 $st = $db->prepare($sql);
-$st->bind_param(str_repeat('s', count($want)), ...$want);
+$refs = []; foreach ($want as $i => $v) { $refs[$i] = &$want[$i]; }
+$st->bind_param(str_repeat('s', count($want)), ...$refs);
 $st->execute();
 $res = $st->get_result();
 $rows = [];
