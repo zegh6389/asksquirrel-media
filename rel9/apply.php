@@ -21,7 +21,7 @@ while ($root !== '/' && $root !== '' && !is_file($root . '/index.php')) {
 }
 
 header('Content-Type: application/json');
-$out = ['apply_version' => 'v5', 'files' => [], 'db' => [], 'table' => []];
+$out = ['apply_version' => 'v6', 'files' => [], 'db' => [], 'table' => []];
 
 /* ---------- 1. files ---------- */
 $src = $base . '/files';
@@ -144,27 +144,38 @@ try {
 
 /* ---------- 2b. env keys (opt-in) ---------- */
 if (($_GET['setkey'] ?? '') === '1') {
-    $add = [];
-    if (!isset($cfg['CRON_SECRET_KEY'])) {
-        $add['CRON_SECRET_KEY'] = bin2hex(random_bytes(24));
-    }
-    if (!isset($cfg['EMAIL_CHANGE_DELAY_HOURS'])) {
-        $add['EMAIL_CHANGE_DELAY_HOURS'] = '48';
-    }
-    if ($add !== [] && is_writable($envPath)) {
-        $buf = '';
-        foreach ($add as $k => $v) {
-            $buf .= "\n{$k} = {$v}\n";
+    // index.php may restore .env from .env.persistent (or not), so write the
+    // key to every env file that exists and is writable.
+    $envFiles = array_values(array_filter(
+        [$root . '/.env', dirname($root) . '/.env.persistent'],
+        static function ($f) { return is_file($f) && is_writable($f); }
+    ));
+    $out['env_files'] = array_map(static function ($f) { return basename($f); }, $envFiles);
+
+    foreach ($envFiles as $file) {
+        $body = (string) file_get_contents($file);
+        $add  = [];
+        if (!preg_match('/^\s*CRON_SECRET_KEY\s*=/m', $body)) {
+            $add['CRON_SECRET_KEY'] = bin2hex(random_bytes(24));
         }
-        $ok = file_put_contents($envPath, $buf, FILE_APPEND | LOCK_EX);
-        $out['env_write'] = $ok === false ? 'FAIL' : 'ok';
-        $out['env_added'] = array_keys($add);
-        $out['cron_key'] = $add['CRON_SECRET_KEY'] ?? null;
-    } else {
-        $out['env_write'] = is_writable($envPath) ? 'nothing to add' : 'not writable';
+        if (!preg_match('/^\s*EMAIL_CHANGE_DELAY_HOURS\s*=/m', $body)) {
+            $add['EMAIL_CHANGE_DELAY_HOURS'] = '48';
+        }
+        if ($add === []) {
+            $out['env_write'][basename($file)] = 'present';
+            continue;
+        }
+        $buf = (substr($body, -1) === "\n" ? '' : "\n");
+        foreach ($add as $k => $v) {
+            $buf .= "{$k}={$v}\n";
+        }
+        $ok = file_put_contents($file, $buf, FILE_APPEND | LOCK_EX);
+        $out['env_write'][basename($file)] = $ok === false ? 'FAIL' : 'ok';
+        if (isset($add['CRON_SECRET_KEY'])) {
+            $out['cron_key_len'] = strlen($add['CRON_SECRET_KEY']);
+        }
     }
 }
-
 
 if (($_GET['selftest'] ?? '') === '1') {
     $k = (string) ($cfg['CRON_SECRET_KEY'] ?? '');
