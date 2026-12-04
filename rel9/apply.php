@@ -12,7 +12,13 @@ if (!hash_equals($TOKEN, (string) ($_GET['t'] ?? ''))) {
 }
 
 $base = __DIR__;
-$root = dirname(__DIR__);
+
+// The staged tree is cloned under the document root (_rel9/rel9), so walk up
+// until the real application root is found instead of assuming one level.
+$root = $base;
+while ($root !== '/' && $root !== '' && !is_file($root . '/index.php')) {
+    $root = dirname($root);
+}
 
 header('Content-Type: application/json');
 $out = ['files' => [], 'db' => [], 'table' => []];
@@ -36,7 +42,9 @@ foreach ($it as $f) {
 }
 
 /* ---------- 2. database ---------- */
-$envPath = $root . '/../.env.persistent';
+$envPath = dirname($root) . '/.env.persistent';
+$out['root'] = $root;
+$out['env_readable'] = is_readable($envPath);
 $cfg = [];
 if (is_readable($envPath)) {
     foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
