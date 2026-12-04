@@ -21,7 +21,7 @@ while ($root !== '/' && $root !== '' && !is_file($root . '/index.php')) {
 }
 
 header('Content-Type: application/json');
-$out = ['apply_version' => 'v6', 'files' => [], 'db' => [], 'table' => []];
+$out = ['apply_version' => 'v7', 'files' => [], 'db' => [], 'table' => []];
 
 /* ---------- 1. files ---------- */
 $src = $base . '/files';
@@ -152,29 +152,29 @@ if (($_GET['setkey'] ?? '') === '1') {
     ));
     $out['env_files'] = array_map(static function ($f) { return basename($f); }, $envFiles);
 
+    $newKey = null;
     foreach ($envFiles as $file) {
         $body = (string) file_get_contents($file);
-        $add  = [];
-        if (!preg_match('/^\s*CRON_SECRET_KEY\s*=/m', $body)) {
-            $add['CRON_SECRET_KEY'] = bin2hex(random_bytes(24));
+
+        // Rewrite, never append: duplicate keys make dotenv and any other
+        // parser disagree about which value wins.
+        $body = preg_replace('/^\s*CRON_SECRET_KEY\s*=.*$/m', '', $body);
+        $body = preg_replace('/^\s*EMAIL_CHANGE_DELAY_HOURS\s*=.*$/m', '', $body);
+
+        if ($newKey === null) {
+            $newKey = bin2hex(random_bytes(24));
         }
-        if (!preg_match('/^\s*EMAIL_CHANGE_DELAY_HOURS\s*=/m', $body)) {
-            $add['EMAIL_CHANGE_DELAY_HOURS'] = '48';
-        }
-        if ($add === []) {
-            $out['env_write'][basename($file)] = 'present';
-            continue;
-        }
-        $buf = (substr($body, -1) === "\n" ? '' : "\n");
-        foreach ($add as $k => $v) {
-            $buf .= "{$k}={$v}\n";
-        }
-        $ok = file_put_contents($file, $buf, FILE_APPEND | LOCK_EX);
-        $out['env_write'][basename($file)] = $ok === false ? 'FAIL' : 'ok';
-        if (isset($add['CRON_SECRET_KEY'])) {
-            $out['cron_key_len'] = strlen($add['CRON_SECRET_KEY']);
-        }
+
+        $buf = (substr($body, -1) === "\n" || $body === '' ? '' : "\n")
+             . "CRON_SECRET_KEY={$newKey}\n"
+             . "EMAIL_CHANGE_DELAY_HOURS=48\n";
+
+        $ok = file_put_contents($file, $body . $buf, LOCK_EX);
+        $out['env_write'][basename($file)] = $ok === false ? 'FAIL' : 'rewritten';
+        $cfg['CRON_SECRET_KEY'] = $newKey;
+        $cfg['EMAIL_CHANGE_DELAY_HOURS'] = '48';
     }
+    $out['cron_key_len'] = $newKey === null ? 0 : strlen($newKey);
 }
 
 if (($_GET['selftest'] ?? '') === '1') {
