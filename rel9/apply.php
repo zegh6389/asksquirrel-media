@@ -132,6 +132,9 @@ try {
         'code_resent','link_resent') NOT NULL");
     $out['db'][] = 'audit enum widened';
 
+    $out['env_keys'] = array_values(array_filter(array_keys($cfg), static function ($k) {
+        return (bool) preg_match('/(CRON|EMAIL_CHANGE|SMTP|mail)/i', $k);
+    }));
     $out['table']['pending_rows'] = (int) $pdo->query("SELECT COUNT(*) FROM `{$tChange}`")->fetchColumn();
     $out['table']['audit_rows']   = (int) $pdo->query("SELECT COUNT(*) FROM `{$tAudit}`")->fetchColumn();
     $out['db'][] = 'ok';
