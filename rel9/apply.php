@@ -144,6 +144,29 @@ try {
 
 echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
+/* ---------- 2b. env keys (opt-in) ---------- */
+if (($_GET['setkey'] ?? '') === '1') {
+    $add = [];
+    if (!isset($cfg['CRON_SECRET_KEY'])) {
+        $add['CRON_SECRET_KEY'] = bin2hex(random_bytes(24));
+    }
+    if (!isset($cfg['EMAIL_CHANGE_DELAY_HOURS'])) {
+        $add['EMAIL_CHANGE_DELAY_HOURS'] = '48';
+    }
+    if ($add !== [] && is_writable($envPath)) {
+        $buf = '';
+        foreach ($add as $k => $v) {
+            $buf .= "\n{$k} = {$v}\n";
+        }
+        $ok = file_put_contents($envPath, $buf, FILE_APPEND | LOCK_EX);
+        $out['env_write'] = $ok === false ? 'FAIL' : 'ok';
+        $out['env_added'] = array_keys($add);
+        $out['cron_key'] = $add['CRON_SECRET_KEY'] ?? null;
+    } else {
+        $out['env_write'] = is_writable($envPath) ? 'nothing to add' : 'not writable';
+    }
+}
+
 /* ---------- 3. cleanup ---------- */
 if (($_GET['clean'] ?? '') === '1') {
     $rm = function (string $p) use (&$rm) {
